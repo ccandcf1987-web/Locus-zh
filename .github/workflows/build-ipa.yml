@@ -1,0 +1,33 @@
+name: build-ipa
+on:
+  push:
+    paths: [src.zip, Locus-zh-src.zip]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if [ -f Locus-zh-src.zip ]; then
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git mv Locus-zh-src.zip src.zip
+            git commit -m "Rename to src.zip"
+            git push origin HEAD:main
+          fi
+      - run: unzip -o src.zip && ls
+      - run: |
+          cd Locus-zh
+          xcodebuild -project Locus.xcodeproj -target Locus -sdk iphoneos -configuration Release CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - run: |
+          cd Locus-zh
+          APP=$(find build -name 'Locus.app' -type d | head -1); echo $APP
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -r ../Locus-zh-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Locus-zh-unsigned-ipa
+          path: Locus-zh-unsigned.ipa
